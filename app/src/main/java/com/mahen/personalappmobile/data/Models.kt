@@ -103,3 +103,45 @@ data class PayslipItem(
     val name: String,
     val amount: String
 )
+
+data class TransactionAnalysisRequest(
+    @SerializedName("ocr_text") val ocrText: String
+)
+
+data class TransactionAnalysisResponse(
+    val provider: String? = null,
+    val model: String? = null,
+    val draft: TransactionAnalysisDraftResponse? = null,
+    @SerializedName("available_categories") val availableCategories: List<CategoryRow> = emptyList()
+)
+
+data class TransactionAnalysisDraftResponse(
+    val transaction: TransactionAnalysisTransaction? = null,
+    @SerializedName("suggested_category") val suggestedCategory: CategoryRow? = null,
+    val currency: String? = null,
+    val confidence: TransactionAnalysisConfidence? = null,
+    val evidence: TransactionAnalysisEvidence? = null,
+    val warnings: List<String> = emptyList()
+)
+
+data class TransactionAnalysisTransaction(
+    @SerializedName("transaction_type") val transactionType: String? = null,
+    val amount: Double? = null,
+    @SerializedName("transaction_date") val transactionDate: String? = null,
+    val description: String? = null,
+    @SerializedName("category_id") val categoryId: String? = null
+)
+
+data class TransactionAnalysisConfidence(
+    @SerializedName("transaction_type") val transactionType: String? = null,
+    val amount: String? = null,
+    @SerializedName("transaction_date") val transactionDate: String? = null,
+    val description: String? = null,
+    val category: String? = null
+)
+
+data class TransactionAnalysisEvidence(
+    val amount: String? = null,
+    @SerializedName("transaction_date") val transactionDate: String? = null,
+    val description: String? = null
+)

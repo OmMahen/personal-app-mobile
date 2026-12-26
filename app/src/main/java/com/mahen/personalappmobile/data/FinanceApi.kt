@@ -50,6 +50,11 @@ interface FinanceApi {
 
     @GET("api/finance/payroll/{id}")
     suspend fun payslip(@Path("id") id: String): ApiEnvelope<PayslipDetailResponse>
+
+    @POST("api/finance/transaction-capture/analyze")
+    suspend fun analyzeTransaction(@Body request: TransactionAnalysisRequest): ApiEnvelope<TransactionAnalysisResponse>
+
+
 }
 
 /**
@@ -152,6 +157,10 @@ class FinanceRepository(
 
     suspend fun payslip(id: String) = api.payslip(id).data
         ?: error("The server returned an empty payslip response.")
+
+    suspend fun analyzeTransaction(ocrText: String): TransactionAnalysisResponse =
+        api.analyzeTransaction(TransactionAnalysisRequest(ocrText)).data
+            ?: error("The server returned an empty transaction analysis response.")
 
     fun clearSession() = ApiContainer.cookieJar.clear()
 }

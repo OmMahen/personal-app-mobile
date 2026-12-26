@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
     implementation(libs.gson)
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.vico.compose)
     implementation(libs.vico.compose.m3)

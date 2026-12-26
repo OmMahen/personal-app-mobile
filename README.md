@@ -22,16 +22,18 @@ A native Android client for a private, modular personal workspace. Finance is th
 - ViewModel + StateFlow
 - Retrofit + OkHttp cookie jar
 - Vico charts
+- Google ML Kit Text Recognition (on-device OCR)
 
 ## Backend
 
 The release build uses the production Personal App backend:
 
-- Base URL: `https://a-personal-app.vercel.app/`
-- App lock: `POST /api/lock/unlock` and `POST /api/lock`
-- Finance: read-only API endpoints under `/api/finance/*`
+- Base URL: https://a-personal-app.vercel.app/
+- App lock: POST /api/lock/unlock and POST /api/lock
+- Finance: read-only API endpoints under /api/finance/*
+- Transaction capture: POST /api/finance/transaction-capture/analyze accepts OCR text and returns an editable draft. It does not create or update a transaction.
 
-The app does not connect directly to Neon and contains no database credentials or service tokens. The session cookie is held in memory by OkHttp. The user must unlock the app after a process restart. The backend remains responsible for the 30-minute sliding idle timeout and 12-hour absolute session limit.
+The app does not connect directly to Neon and contains no database credentials, AI-provider keys, or service tokens. AI analysis is performed by the backend using its server-side provider configuration. The session cookie is held in memory by OkHttp. The user must unlock the app after a process restart. The backend remains responsible for the 30-minute sliding idle timeout and 12-hour absolute session limit.
 
 ## Build variants
 
@@ -51,10 +53,16 @@ Release APKs are signed with a private JKS keystore that must stay outside Git.
 ## Local development
 
 - Open this folder in Android Studio and run the app configuration.
-- Start the Next.js backend from `C:\Code\personal-app` with `npm run dev -- --hostname 0.0.0.0`.
+- Start the Next.js backend from C:\Code\personal-app with npm run dev.
+- Debug builds target http://10.0.2.2:3000/ by default. This Android Emulator address reaches port 3000 on the Windows host.
+- The app-lock cookie is kept in memory. Unlock the app in the emulator with the same app password used by the local backend.
+- To test image capture, open a screenshot in the emulator Gallery or another image app, choose Share, then select Analyze transaction image (Personal App).
+- OCR runs on-device. The original image is read from the shared content URI and is not copied into Personal App storage or uploaded.
+- Review the extracted OCR text, then tap Analyze with AI. Only OCR text is sent to the backend at the moment you tap the button. The backend AI key stays on the server.
+- Edit the transaction type, amount, date, description, and compatible category in the review screen. This flow currently creates only an editable draft; it does not save a transaction.
 
 ## Current module
 
 Finance screens: Overview, Accounts, Transactions, Payroll, and Payslip details.
 
-The current Android client is read-only. It does not create, edit, or delete finance records. New non-finance modules can be added independently without renaming the app or changing its Android application ID.
+The Finance browsing screens remain read-only. Transaction screenshot capture adds local image sharing, on-device OCR, and backend-assisted draft review; database submission is intentionally not included in this feature. New non-finance modules can be added independently without renaming the app or changing its Android application ID.

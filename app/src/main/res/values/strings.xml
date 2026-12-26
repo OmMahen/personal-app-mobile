@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Personal App</string>
     <string name="app_description">A private personal workspace for your everyday tools.</string>
+    <string name="share_image_action">Analyze transaction image</string>
 </resources>

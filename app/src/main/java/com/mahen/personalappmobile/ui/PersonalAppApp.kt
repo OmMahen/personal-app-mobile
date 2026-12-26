@@ -1,4 +1,3 @@
-
 package com.mahen.personalappmobile.ui
 
 import android.net.Uri
@@ -25,6 +24,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -33,8 +35,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 private data class AppDestination(
     val route: String,
@@ -50,8 +50,22 @@ private val destinations = listOf(
 )
 
 @Composable
-fun PersonalAppApp(financeViewModel: FinanceViewModel = viewModel()) {
+fun PersonalAppApp(
+    sharedImageUri: Uri? = null,
+    onSharedImageConsumed: (Uri) -> Unit = {},
+    financeViewModel: FinanceViewModel = viewModel()
+) {
     val state by financeViewModel.state.collectAsStateWithLifecycle()
+    val applicationContext = LocalContext.current.applicationContext
+
+    LaunchedEffect(sharedImageUri, state.isUnlocked) {
+        val imageUri = sharedImageUri
+        if (imageUri != null && state.isUnlocked) {
+            financeViewModel.processSharedImage(applicationContext, imageUri)
+            onSharedImageConsumed(imageUri)
+        }
+    }
+
     if (!state.isUnlocked) {
         UnlockScreen(
             isBusy = state.isBusy,
@@ -64,7 +78,14 @@ fun PersonalAppApp(financeViewModel: FinanceViewModel = viewModel()) {
             onRefresh = financeViewModel::refresh,
             onLock = financeViewModel::lock,
             onLoadTransactions = financeViewModel::loadTransactions,
-            onLoadPayslip = financeViewModel::loadPayslip
+            onLoadPayslip = financeViewModel::loadPayslip,
+            onAnalyzeCapture = financeViewModel::analyzeTransactionCapture,
+            onCaptureAmountChange = financeViewModel::updateCaptureAmount,
+            onCaptureDateChange = financeViewModel::updateCaptureDate,
+            onCaptureDescriptionChange = financeViewModel::updateCaptureDescription,
+            onCaptureTypeChange = financeViewModel::updateCaptureType,
+            onCaptureCategoryChange = financeViewModel::updateCaptureCategory,
+            onClearCapture = financeViewModel::clearTransactionCapture
         )
     }
 }
@@ -76,18 +97,35 @@ private fun FinanceShell(
     onRefresh: () -> Unit,
     onLock: () -> Unit,
     onLoadTransactions: (Int, String?, String?, String?) -> Unit,
-    onLoadPayslip: (String) -> Unit
+    onLoadPayslip: (String) -> Unit,
+    onAnalyzeCapture: () -> Unit,
+    onCaptureAmountChange: (String) -> Unit,
+    onCaptureDateChange: (String) -> Unit,
+    onCaptureDescriptionChange: (String) -> Unit,
+    onCaptureTypeChange: (String) -> Unit,
+    onCaptureCategoryChange: (String?) -> Unit,
+    onClearCapture: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: "overview"
-    val isDetail = route.startsWith("payslip/")
+    val isCapture = route == "transaction-capture"
+    val isDetail = route.startsWith("payslip/") || isCapture
     val selectedRoute = if (isDetail) "payroll" else route
-    val title = when (selectedRoute) {
-        "accounts" -> "Accounts"
-        "transactions" -> "Transactions"
-        "payroll" -> "Payroll"
+    val title = when {
+        isCapture -> "Transaction capture"
+        selectedRoute == "accounts" -> "Accounts"
+        selectedRoute == "transactions" -> "Transactions"
+        selectedRoute == "payroll" -> "Payroll"
         else -> "Overview"
+    }
+
+    LaunchedEffect(state.transactionCapture.sessionId) {
+        if (state.transactionCapture.sessionId > 0) {
+            navController.navigate("transaction-capture") {
+                launchSingleTop = true
+            }
+        }
     }
 
     Scaffold(
@@ -102,17 +140,22 @@ private fun FinanceShell(
                 },
                 navigationIcon = {
                     if (isDetail) {
-                        IconButton(onClick = { navController.popBackStack() }) {
+                        IconButton(onClick = {
+                            if (isCapture) onClearCapture()
+                            navController.popBackStack()
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
-                    }
-                    androidx.compose.material3.TextButton(onClick = onLock) {
-                        Text("Lock")
+                    if (!isCapture) {
+                        IconButton(onClick = onRefresh) {
+                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                        }
+                        androidx.compose.material3.TextButton(onClick = onLock) {
+                            Text("Lock")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -170,6 +213,22 @@ private fun FinanceShell(
                 val id = entry.arguments?.getString("payslipId").orEmpty()
                 LaunchedEffect(id) { if (id.isNotBlank()) onLoadPayslip(id) }
                 PayslipDetailScreen(state = state)
+            }
+            composable("transaction-capture") {
+                val captureCategories = state.transactionCapture.analysis
+                    ?.availableCategories
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: state.categories
+                TransactionCaptureScreen(
+                    state = state.transactionCapture,
+                    categories = captureCategories,
+                    onAnalyze = onAnalyzeCapture,
+                    onAmountChange = onCaptureAmountChange,
+                    onDateChange = onCaptureDateChange,
+                    onDescriptionChange = onCaptureDescriptionChange,
+                    onTypeChange = onCaptureTypeChange,
+                    onCategoryChange = onCaptureCategoryChange
+                )
             }
         }
     }
