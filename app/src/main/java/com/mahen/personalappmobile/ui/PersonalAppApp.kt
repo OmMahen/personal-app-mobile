@@ -3,7 +3,9 @@ package com.mahen.personalappmobile.ui
 import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -50,6 +52,17 @@ private val destinations = listOf(
     AppDestination("transactions", "Activity", Icons.Filled.SwapHoriz),
     AppDestination("payroll", "Payroll", Icons.AutoMirrored.Filled.ReceiptLong)
 )
+
+@Composable
+private fun DestinationContainer(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        content()
+    }
+}
 
 @Composable
 fun PersonalAppApp(
@@ -198,21 +211,29 @@ private fun FinanceShell(
             popExitTransition = { ExitTransition.None }
         ) {
             composable("overview") {
-                OverviewScreen(state = state, onRefresh = onRefresh)
+                DestinationContainer {
+                    OverviewScreen(state = state, onRefresh = onRefresh)
+                }
             }
             composable("accounts") {
-                AccountsScreen(state = state)
+                DestinationContainer {
+                    AccountsScreen(state = state)
+                }
             }
             composable("transactions") {
-                TransactionsScreen(state = state, onLoadTransactions = onLoadTransactions)
+                DestinationContainer {
+                    TransactionsScreen(state = state, onLoadTransactions = onLoadTransactions)
+                }
             }
             composable("payroll") {
-                PayrollScreen(
-                    state = state,
-                    onOpenPayslip = { id ->
-                        navController.navigate("payslip/" + Uri.encode(id))
-                    }
-                )
+                DestinationContainer {
+                    PayrollScreen(
+                        state = state,
+                        onOpenPayslip = { id ->
+                            navController.navigate("payslip/" + Uri.encode(id))
+                        }
+                    )
+                }
             }
             composable(
                 route = "payslip/{payslipId}",
@@ -220,24 +241,28 @@ private fun FinanceShell(
             ) { entry ->
                 val id = entry.arguments?.getString("payslipId").orEmpty()
                 LaunchedEffect(id) { if (id.isNotBlank()) onLoadPayslip(id) }
-                PayslipDetailScreen(state = state)
+                DestinationContainer {
+                    PayslipDetailScreen(state = state)
+                }
             }
             composable("transaction-capture") {
                 val captureCategories = state.transactionCapture.analysis
                     ?.availableCategories
                     ?.takeIf { it.isNotEmpty() }
                     ?: state.categories
-                TransactionCaptureScreen(
-                    state = state.transactionCapture,
-                    categories = captureCategories,
-                    onAnalyze = onAnalyzeCapture,
-                    onSubmit = onSubmitCapture,
-                    onAmountChange = onCaptureAmountChange,
-                    onDateChange = onCaptureDateChange,
-                    onDescriptionChange = onCaptureDescriptionChange,
-                    onTypeChange = onCaptureTypeChange,
-                    onCategoryChange = onCaptureCategoryChange
-                )
+                DestinationContainer {
+                    TransactionCaptureScreen(
+                        state = state.transactionCapture,
+                        categories = captureCategories,
+                        onAnalyze = onAnalyzeCapture,
+                        onSubmit = onSubmitCapture,
+                        onAmountChange = onCaptureAmountChange,
+                        onDateChange = onCaptureDateChange,
+                        onDescriptionChange = onCaptureDescriptionChange,
+                        onTypeChange = onCaptureTypeChange,
+                        onCategoryChange = onCaptureCategoryChange
+                    )
+                }
             }
         }
     }
