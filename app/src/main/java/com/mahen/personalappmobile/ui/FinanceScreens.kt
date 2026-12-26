@@ -32,23 +32,13 @@ import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.mahen.personalappmobile.data.*
 import kotlinx.coroutines.delay
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
 
 private val idLocale = Locale.forLanguageTag("id-ID")
 
-private fun money(value: String?, code: String = "IDR"): String {
-    val amount = value?.toDoubleOrNull() ?: 0.0
-    return try {
-        NumberFormat.getCurrencyInstance(idLocale).apply {
-            maximumFractionDigits = if (code == "IDR") 0 else 2
-            currency = java.util.Currency.getInstance(code)
-        }.format(amount)
-    } catch (_: Throwable) {
-        code + " " + NumberFormat.getNumberInstance(idLocale).format(amount)
-    }
-}
+private fun money(value: String?, code: String = "IDR"): String =
+    formatMoney(value, code)
 
 private fun formatDate(value: String?): String {
     if (value.isNullOrBlank()) return "—"
