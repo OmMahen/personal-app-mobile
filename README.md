@@ -1,5 +1,9 @@
 # Personal App — Android
 
+<p align="center">
+  <img src="docs/images/personal-app-logo.png" alt="Personal App logo" width="160" />
+</p>
+
 A native Android client for a private, modular personal workspace. Finance is the first available module; the app identity and navigation are intentionally not limited to finance so other personal tools can be added later.
 
 ## App identity
