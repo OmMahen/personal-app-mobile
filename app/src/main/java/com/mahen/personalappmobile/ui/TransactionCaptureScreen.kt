@@ -2,7 +2,6 @@ package com.mahen.personalappmobile.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,20 +18,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mahen.personalappmobile.data.CategoryRow
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val transactionTypeOptions = listOf(
     "expense" to "Expense",
@@ -273,15 +284,10 @@ fun TransactionCaptureScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                         )
 
-                        OutlinedTextField(
+                        CaptureDatePickerField(
                             value = state.transactionDate,
-                            onValueChange = onDateChange,
-                            modifier = Modifier.fillMaxWidth(),
                             enabled = !isSubmitted,
-                            label = { Text("Date") },
-                            placeholder = { Text("YYYY-MM-DD") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                            onDateChange = onDateChange
                         )
 
                         OutlinedTextField(
@@ -390,6 +396,87 @@ fun TransactionCaptureScreen(
     }
 }
 
+private val captureDateFormatter =
+    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+
+@Composable
+private fun CaptureDatePickerField(
+    value: String,
+    enabled: Boolean,
+    onDateChange: (String) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    val currentDate = remember(value) {
+        value.takeIf { it.isNotBlank() }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
+
+    OutlinedTextField(
+        value = currentDate?.format(captureDateFormatter) ?: value,
+        onValueChange = {},
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { showPicker = true },
+        enabled = enabled,
+        label = { Text("Date") },
+        placeholder = { Text("Select date") },
+        readOnly = true,
+        singleLine = true,
+        trailingIcon = {
+            IconButton(
+                enabled = enabled,
+                onClick = { showPicker = true }
+            ) {
+                Icon(
+                    Icons.Filled.CalendarMonth,
+                    contentDescription = "Choose transaction date"
+                )
+            }
+        }
+    )
+
+    if (showPicker) {
+        val initialDate = currentDate ?: LocalDate.now()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialDate
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    enabled = pickerState.selectedDateMillis != null,
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            onDateChange(
+                                Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                            )
+                        }
+                        showPicker = false
+                    }
+                ) {
+                    Text("Select")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(
+                state = pickerState,
+                showModeToggle = false
+            )
+        }
+    }
+}
+
 @Composable
 private fun CaptureCategoryPicker(
     categories: List<CategoryRow>,
@@ -397,63 +484,122 @@ private fun CaptureCategoryPicker(
     enabled: Boolean,
     onSelect: (String?) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = selected?.let { category ->
-                if (category.parent.isNullOrBlank()) category.name else "${category.parent} / ${category.name}"
-            }.orEmpty(),
-            onValueChange = {},
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            label = { Text("Category") },
-            placeholder = { Text("Choose category") },
-            readOnly = true,
-            singleLine = true,
-            trailingIcon = {
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose category")
+    var showPicker by remember { mutableStateOf(false) }
+
+    OutlinedTextField(
+        value = selected?.let { category ->
+            if (category.parent.isNullOrBlank()) category.name
+            else "${category.parent} / ${category.name}"
+        }.orEmpty(),
+        onValueChange = {},
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { showPicker = true },
+        enabled = enabled,
+        label = { Text("Category") },
+        placeholder = { Text("Choose category") },
+        readOnly = true,
+        singleLine = true,
+        trailingIcon = {
+            IconButton(
+                enabled = enabled,
+                onClick = { showPicker = true }
+            ) {
+                Icon(
+                    Icons.Filled.ArrowDropDown,
+                    contentDescription = "Choose category"
+                )
+            }
+        }
+    )
+
+    if (showPicker) {
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text("Choose category") },
+            text = {
+                if (categories.isEmpty()) {
+                    Text("No active categories for this transaction type.")
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 440.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        categories
+                            .sortedWith(
+                                compareBy<CategoryRow>(
+                                    { it.parent.orEmpty().lowercase() },
+                                    { it.name.lowercase() }
+                                )
+                            )
+                            .forEach { category ->
+                                val isSelected = selected?.id == category.id
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onSelect(category.id)
+                                            showPicker = false
+                                        },
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            category.parent
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?.let { parent ->
+                                                    Text(
+                                                        parent,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            Text(
+                                                category.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = if (isSelected) {
+                                                    FontWeight.SemiBold
+                                                } else {
+                                                    FontWeight.Normal
+                                                }
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(
+                                                Icons.Filled.Check,
+                                                contentDescription = "Selected",
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text("Close")
+                }
             }
         )
-        if (enabled) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clickable { expanded = true }
-            )
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.fillMaxWidth(0.88f)
-        ) {
-            categories.forEach { category ->
-                DropdownMenuItem(
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(category.name)
-                            category.parent?.takeIf { it.isNotBlank() }?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    onClick = {
-                        onSelect(category.id)
-                        expanded = false
-                    }
-                )
-            }
-            if (categories.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("No active categories") },
-                    enabled = false,
-                    onClick = {}
-                )
-            }
-        }
     }
 }
 
