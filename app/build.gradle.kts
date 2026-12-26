@@ -1,9 +1,23 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-val debugApiBaseUrl = providers.gradleProperty("apiBaseUrl").orElse("http://10.0.2.2:3000/").get()
+val debugApiBaseUrl = providers.gradleProperty("apiBaseUrl")
+    .orElse("http://10.0.2.2:3000/")
+    .get()
+val releaseApiBaseUrl = providers.gradleProperty("releaseApiBaseUrl")
+    .orElse("https://a-personal-app.vercel.app/")
+    .get()
+
+val releaseSigningPropertiesFile = rootProject.file("release-signing.properties")
+val releaseSigningProperties = Properties().apply {
+    if (releaseSigningPropertiesFile.isFile) {
+        releaseSigningPropertiesFile.inputStream().use { load(it) }
+    }
+}
 
 android {
     namespace = "com.mahen.personalappmobile"
@@ -15,8 +29,20 @@ android {
         applicationId = "com.mahen.personalappmobile"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val storePath = releaseSigningProperties.getProperty("storeFile")
+            if (!storePath.isNullOrBlank()) {
+                storeFile = rootProject.file(storePath)
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -24,8 +50,10 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
         }
         release {
-            isMinifyEnabled = true
-            buildConfigField("String", "API_BASE_URL", "\"https://a-personal-app.vercel.app/\"")
+            signingConfig = signingConfigs.getByName("release")
+            // Keep the first prototype release small and predictable; no obfuscation yet.
+            isMinifyEnabled = false
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

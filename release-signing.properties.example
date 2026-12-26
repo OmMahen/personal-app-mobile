@@ -1,0 +1,6 @@
+# Copy to release-signing.properties and replace the passwords.
+# Keep both this properties file and the JKS keystore out of version control.
+storeFile=../private-signing/personal-app-release.jks
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyAlias=personal-app
+keyPassword=REPLACE_WITH_KEY_PASSWORD

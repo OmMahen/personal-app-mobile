@@ -1,8 +1,17 @@
-# Personal App Mobile
+# Personal App — Android
 
-A native Android companion for the Personal App Finance workspace.
+A native Android client for a private, modular personal workspace. Finance is the first available module; the app identity and navigation are intentionally not limited to finance so other personal tools can be added later.
+
+## App identity
+
+- Display name: Personal App
+- Android application ID: `com.mahen.personalappmobile`
+- Category: Productivity
+- Minimum Android version: Android 7.0 (API 24)
+- Launcher artwork: AI-generated Android adaptive icon with a legacy fallback
 
 ## Stack
+
 - Kotlin + Jetpack Compose
 - Material 3 components and theme
 - Navigation Compose
@@ -11,29 +20,37 @@ A native Android companion for the Personal App Finance workspace.
 - Vico charts
 
 ## Backend
-The app uses the existing Personal App API. It does not connect directly to Neon and contains no database credentials or service tokens.
 
-- POST /api/lock/unlock
-- POST /api/lock
-- GET /api/finance/overview
-- GET /api/finance/accounts
-- GET /api/finance/accounts/history
-- GET /api/finance/transactions
-- GET /api/finance/categories
-- GET /api/finance/payroll
-- GET /api/finance/payroll/{id}
+The release build uses the production Personal App backend:
 
-The session cookie is held in memory by OkHttp. The user must unlock the app after a process restart. The backend remains responsible for the 30-minute sliding idle timeout and 12-hour absolute session limit.
+- Base URL: `https://a-personal-app.vercel.app/`
+- App lock: `POST /api/lock/unlock` and `POST /api/lock`
+- Finance: read-only API endpoints under `/api/finance/*`
+
+The app does not connect directly to Neon and contains no database credentials or service tokens. The session cookie is held in memory by OkHttp. The user must unlock the app after a process restart. The backend remains responsible for the 30-minute sliding idle timeout and 12-hour absolute session limit.
+
+## Build variants
+
+- Debug builds default to `http://10.0.2.2:3000/` (Android Emulator to the Windows host). Override with `-PapiBaseUrl=...` when needed.
+- Release builds default to `https://a-personal-app.vercel.app/`. Override with `-PreleaseApiBaseUrl=...` when needed.
+- Cleartext HTTP is disabled in the main/production manifest. The debug manifest enables it for local development only.
+
+## Release signing
+
+Release APKs are signed with a private JKS keystore that must stay outside Git.
+
+1. Create a keystore and set `release-signing.properties` in the project root. See `release-signing.properties.example` for the expected keys.
+2. Keep both the keystore and properties file backed up securely. Never commit either file.
+3. Build with `gradlew.bat clean testDebugUnitTest assembleRelease`.
+4. The signed APK is written to `app/build/outputs/apk/release/app-release.apk`.
 
 ## Local development
-- Debug builds target http://10.0.2.2:3000/ (Android Emulator -> Windows host).
-- Release builds target https://a-personal-app.vercel.app/.
-- The debug manifest allows cleartext traffic for localhost development only.
-- Start the Next.js backend from C:\Code\personal-app with npm run dev -- --hostname 0.0.0.0.
+
 - Open this folder in Android Studio and run the app configuration.
+- Start the Next.js backend from `C:\Code\personal-app` with `npm run dev -- --hostname 0.0.0.0`.
 
-## Screens
-Overview, Accounts, Transactions, Payroll, and Payslip details.
+## Current module
 
-## Scope
-This is a read-only finance client. It does not create, edit, or delete finance records. No local database or Room cache is required for the current scope.
+Finance screens: Overview, Accounts, Transactions, Payroll, and Payslip details.
+
+The current Android client is read-only. It does not create, edit, or delete finance records. New non-finance modules can be added independently without renaming the app or changing its Android application ID.
