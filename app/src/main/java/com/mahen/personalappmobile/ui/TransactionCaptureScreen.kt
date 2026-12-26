@@ -149,7 +149,7 @@ fun TransactionCaptureScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                if (state.isProcessingImage) "Extracting text on this deviceâ€¦" else "Analyzing the extracted textâ€¦",
+                                if (state.isProcessingImage) "Extracting text on this device" else "Analyzing transaction details",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -377,7 +377,7 @@ fun TransactionCaptureScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("Submittingâ€¦")
+                            Text("Submitting transaction")
                         } else if (isSubmitted) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
