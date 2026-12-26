@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -552,7 +553,7 @@ class FinanceViewModel(
     }
 
     private fun formatAmount(value: Double): String =
-        value.toBigDecimal().stripTrailingZeros().toPlainString()
+        value.toBigDecimal().setScale(0, RoundingMode.HALF_UP).toPlainString()
 
     private companion object {
         val TRANSACTION_TYPES = setOf("expense", "income", "transfer", "investment")

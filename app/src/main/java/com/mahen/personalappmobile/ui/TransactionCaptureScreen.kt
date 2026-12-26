@@ -279,13 +279,14 @@ fun TransactionCaptureScreen(
 
                         OutlinedTextField(
                             value = state.amount,
-                            onValueChange = onAmountChange,
+                            onValueChange = { value -> onAmountChange(value.filter(Char::isDigit)) },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isSubmitted,
                             label = { Text("Amount (IDR)") },
                             placeholder = { Text("0") },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                            visualTransformation = RupiahAmountVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
 
                         CaptureDatePickerField(
