@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +46,7 @@ private val destinations = listOf(
     AppDestination("overview", "Overview", Icons.Filled.Dashboard),
     AppDestination("accounts", "Accounts", Icons.Filled.AccountBalanceWallet),
     AppDestination("transactions", "Activity", Icons.Filled.SwapHoriz),
-    AppDestination("payroll", "Payroll", Icons.Filled.ReceiptLong)
+    AppDestination("payroll", "Payroll", Icons.AutoMirrored.Filled.ReceiptLong)
 )
 
 @Composable
@@ -80,6 +80,7 @@ fun PersonalAppApp(
             onLoadTransactions = financeViewModel::loadTransactions,
             onLoadPayslip = financeViewModel::loadPayslip,
             onAnalyzeCapture = financeViewModel::analyzeTransactionCapture,
+            onSubmitCapture = financeViewModel::submitTransaction,
             onCaptureAmountChange = financeViewModel::updateCaptureAmount,
             onCaptureDateChange = financeViewModel::updateCaptureDate,
             onCaptureDescriptionChange = financeViewModel::updateCaptureDescription,
@@ -99,6 +100,7 @@ private fun FinanceShell(
     onLoadTransactions: (Int, String?, String?, String?) -> Unit,
     onLoadPayslip: (String) -> Unit,
     onAnalyzeCapture: () -> Unit,
+    onSubmitCapture: () -> Unit,
     onCaptureAmountChange: (String) -> Unit,
     onCaptureDateChange: (String) -> Unit,
     onCaptureDescriptionChange: (String) -> Unit,
@@ -223,6 +225,7 @@ private fun FinanceShell(
                     state = state.transactionCapture,
                     categories = captureCategories,
                     onAnalyze = onAnalyzeCapture,
+                    onSubmit = onSubmitCapture,
                     onAmountChange = onCaptureAmountChange,
                     onDateChange = onCaptureDateChange,
                     onDescriptionChange = onCaptureDescriptionChange,

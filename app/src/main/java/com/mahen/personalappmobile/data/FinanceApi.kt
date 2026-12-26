@@ -9,6 +9,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -51,6 +52,11 @@ interface FinanceApi {
     @GET("api/finance/payroll/{id}")
     suspend fun payslip(@Path("id") id: String): ApiEnvelope<PayslipDetailResponse>
 
+    @POST("api/finance/transactions")
+    suspend fun createTransaction(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: TransactionCreateRequest
+    ): ApiEnvelope<TransactionCreateResponse>
     @POST("api/finance/transaction-capture/analyze")
     suspend fun analyzeTransaction(@Body request: TransactionAnalysisRequest): ApiEnvelope<TransactionAnalysisResponse>
 
@@ -158,6 +164,12 @@ class FinanceRepository(
     suspend fun payslip(id: String) = api.payslip(id).data
         ?: error("The server returned an empty payslip response.")
 
+    suspend fun createTransaction(
+        idempotencyKey: String,
+        request: TransactionCreateRequest
+    ): TransactionCreateResponse =
+        api.createTransaction(idempotencyKey, request).data
+            ?: error("The server returned an empty transaction response.")
     suspend fun analyzeTransaction(ocrText: String): TransactionAnalysisResponse =
         api.analyzeTransaction(TransactionAnalysisRequest(ocrText)).data
             ?: error("The server returned an empty transaction analysis response.")

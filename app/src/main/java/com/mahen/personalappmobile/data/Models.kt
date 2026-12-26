@@ -104,6 +104,17 @@ data class PayslipItem(
     val amount: String
 )
 
+data class TransactionCreateRequest(
+    @SerializedName("category_id") val categoryId: String?,
+    @SerializedName("transaction_type") val transactionType: String,
+    val amount: String,
+    @SerializedName("transaction_date") val transactionDate: String,
+    val description: String?
+)
+
+data class TransactionCreateResponse(
+    val id: String
+)
 data class TransactionAnalysisRequest(
     @SerializedName("ocr_text") val ocrText: String
 )

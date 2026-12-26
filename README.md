@@ -1,4 +1,4 @@
-# Personal App — Android
+# Personal App â€” Android
 
 <p align="center">
   <img src="docs/images/personal-app-logo.png" alt="Personal App logo" width="160" />
@@ -30,8 +30,8 @@ The release build uses the production Personal App backend:
 
 - Base URL: https://a-personal-app.vercel.app/
 - App lock: POST /api/lock/unlock and POST /api/lock
-- Finance: read-only API endpoints under /api/finance/*
-- Transaction capture: POST /api/finance/transaction-capture/analyze accepts OCR text and returns an editable draft. It does not create or update a transaction.
+- Finance: read-only browsing endpoints under /api/finance/*; transaction capture can explicitly create a transaction through POST /api/finance/transactions
+- Transaction capture: POST /api/finance/transaction-capture/analyze accepts OCR text and returns an editable draft. The user reviews the transaction type, amount, date, description, and category, then explicitly submits it through POST /api/finance/transactions with a UUID Idempotency-Key. The backend validates the active category and prevents duplicate submissions.
 
 The app does not connect directly to Neon and contains no database credentials, AI-provider keys, or service tokens. AI analysis is performed by the backend using its server-side provider configuration. The session cookie is held in memory by OkHttp. The user must unlock the app after a process restart. The backend remains responsible for the 30-minute sliding idle timeout and 12-hour absolute session limit.
 
@@ -59,10 +59,10 @@ Release APKs are signed with a private JKS keystore that must stay outside Git.
 - To test image capture, open a screenshot in the emulator Gallery or another image app, choose Share, then select Analyze transaction image (Personal App).
 - OCR runs on-device. The original image is read from the shared content URI and is not copied into Personal App storage or uploaded.
 - Review the extracted OCR text, then tap Analyze with AI. Only OCR text is sent to the backend at the moment you tap the button. The backend AI key stays on the server.
-- Edit the transaction type, amount, date, description, and compatible category in the review screen. This flow currently creates only an editable draft; it does not save a transaction.
+- Review only the transaction type, amount, date, description, and compatible category. Tap Submit transaction to save it. The client validates required fields and reuses an idempotency key when retrying an unchanged submission.
 
 ## Current module
 
 Finance screens: Overview, Accounts, Transactions, Payroll, and Payslip details.
 
-The Finance browsing screens remain read-only. Transaction screenshot capture adds local image sharing, on-device OCR, and backend-assisted draft review; database submission is intentionally not included in this feature. New non-finance modules can be added independently without renaming the app or changing its Android application ID.
+The Finance browsing screens remain read-only. Transaction screenshot capture adds local image sharing, on-device OCR, backend-assisted draft review, and explicit transaction submission after user review. New non-finance modules can be added independently without renaming the app or changing its Android application ID.

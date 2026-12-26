@@ -15,6 +15,7 @@ import com.mahen.personalappmobile.data.PayslipDetailResponse
 import com.mahen.personalappmobile.data.PayslipRow
 import com.mahen.personalappmobile.data.RecognizedOcrLine
 import com.mahen.personalappmobile.data.TransactionAnalysisResponse
+import com.mahen.personalappmobile.data.TransactionCreateRequest
 import com.mahen.personalappmobile.data.TransactionOcrProcessor
 import com.mahen.personalappmobile.data.TransactionRow
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import java.math.BigDecimal
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
 
 data class TransactionCaptureUiState(
     val sessionId: Int = 0,
@@ -39,7 +46,10 @@ data class TransactionCaptureUiState(
     val transactionDate: String = "",
     val description: String = "",
     val transactionType: String = "expense",
-    val categoryId: String? = null
+    val categoryId: String? = null,
+    val isSubmitting: Boolean = false,
+    val submittedTransactionId: String? = null,
+    val submissionKey: String? = null
 )
 
 data class FinanceUiState(
@@ -213,15 +223,27 @@ class FinanceViewModel(
     }
 
     fun updateCaptureAmount(value: String) {
-        _state.update { it.copy(transactionCapture = it.transactionCapture.copy(amount = value)) }
+        _state.update { current ->
+            val capture = current.transactionCapture
+            if (capture.amount == value || capture.submittedTransactionId != null) current
+            else current.copy(transactionCapture = capture.copy(amount = value, submissionKey = null, error = null))
+        }
     }
 
     fun updateCaptureDate(value: String) {
-        _state.update { it.copy(transactionCapture = it.transactionCapture.copy(transactionDate = value)) }
+        _state.update { current ->
+            val capture = current.transactionCapture
+            if (capture.transactionDate == value || capture.submittedTransactionId != null) current
+            else current.copy(transactionCapture = capture.copy(transactionDate = value, submissionKey = null, error = null))
+        }
     }
 
     fun updateCaptureDescription(value: String) {
-        _state.update { it.copy(transactionCapture = it.transactionCapture.copy(description = value)) }
+        _state.update { current ->
+            val capture = current.transactionCapture
+            if (capture.description == value || capture.submittedTransactionId != null) current
+            else current.copy(transactionCapture = capture.copy(description = value, submissionKey = null, error = null))
+        }
     }
 
     fun updateCaptureType(value: String) {
@@ -232,19 +254,146 @@ class FinanceViewModel(
                 ?: current.categories
             val currentCategory = categories.firstOrNull { it.id == capture.categoryId }
             val keepCategory = value != "transfer" && currentCategory?.categoryType == value
-            current.copy(
+            if (capture.transactionType == value || capture.submittedTransactionId != null) {
+                current
+            } else {
+                current.copy(
+                    transactionCapture = capture.copy(
+                        transactionType = value,
+                        categoryId = if (keepCategory) capture.categoryId else null,
+                        submissionKey = null,
+                        error = null
+                    )
+                )
+            }
+        }
+    }
+
+    fun updateCaptureCategory(value: String?) {
+        _state.update { current ->
+            val capture = current.transactionCapture
+            if (capture.categoryId == value || capture.submittedTransactionId != null) current
+            else current.copy(
                 transactionCapture = capture.copy(
-                    transactionType = value,
-                    categoryId = if (keepCategory) capture.categoryId else null
+                    categoryId = value,
+                    submissionKey = null,
+                    error = null
                 )
             )
         }
     }
 
-    fun updateCaptureCategory(value: String?) {
-        _state.update {
-            it.copy(transactionCapture = it.transactionCapture.copy(categoryId = value))
+    fun submitTransaction() {
+        val capture = _state.value.transactionCapture
+        if (!_state.value.isUnlocked || capture.analysis == null ||
+            capture.isSubmitting || capture.submittedTransactionId != null
+        ) return
+
+        val amount = capture.amount.trim().toBigDecimalOrNull()
+        if (amount == null || amount <= BigDecimal.ZERO) {
+            setCaptureError("Enter a valid amount.")
+            return
         }
+
+        val transactionDate = capture.transactionDate.trim()
+        if (!isValidTransactionDate(transactionDate)) {
+            setCaptureError("Enter a valid date in YYYY-MM-DD format.")
+            return
+        }
+
+        if (capture.transactionType !in TRANSACTION_TYPES) {
+            setCaptureError("Choose a transaction type.")
+            return
+        }
+
+        if (capture.transactionType != "transfer" && capture.categoryId.isNullOrBlank()) {
+            setCaptureError("Choose a category.")
+            return
+        }
+
+        val currency = capture.analysis.draft?.currency
+        if (!currency.isNullOrBlank() && !currency.equals("IDR", ignoreCase = true)) {
+            setCaptureError("Only IDR transactions can be submitted right now.")
+            return
+        }
+
+        val key = capture.submissionKey ?: UUID.randomUUID().toString()
+        val request = TransactionCreateRequest(
+            categoryId = if (capture.transactionType == "transfer") null else capture.categoryId,
+            transactionType = capture.transactionType,
+            amount = amount.stripTrailingZeros().toPlainString(),
+            transactionDate = transactionDate,
+            description = capture.description.trim().ifBlank { null }
+        )
+
+        _state.update { current ->
+            current.copy(
+                transactionCapture = current.transactionCapture.copy(
+                    isSubmitting = true,
+                    submissionKey = key,
+                    error = null
+                )
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val created = repository.createTransaction(key, request)
+                _state.update { current ->
+                    current.copy(
+                        transactionCapture = current.transactionCapture.copy(
+                            isSubmitting = false,
+                            submittedTransactionId = created.id,
+                            error = null
+                        )
+                    )
+                }
+                loadAll()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                handleSessionError(error)
+                _state.update { current ->
+                    current.copy(
+                        transactionCapture = current.transactionCapture.copy(
+                            isSubmitting = false,
+                            error = readableTransactionSubmitError(error)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun setCaptureError(message: String) {
+        _state.update {
+            it.copy(transactionCapture = it.transactionCapture.copy(error = message))
+        }
+    }
+
+    private fun isValidTransactionDate(value: String): Boolean {
+        if (!value.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return false
+        val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val position = ParsePosition(0)
+        val parsed = parser.parse(value, position) ?: return false
+        return position.index == value.length && parser.format(parsed) == value
+    }
+
+    private fun readableTransactionSubmitError(error: Throwable): String = when (error) {
+        is HttpException -> when (error.code()) {
+            400 -> "The transaction details are invalid. Check the fields and try again."
+            401 -> "Your app session expired. Unlock the app and try again."
+            403 -> "The server rejected this request. Check the backend configuration."
+            409 -> "This submission conflicts with an earlier attempt. Edit a field and retry."
+            422 -> "The selected category is no longer valid. Choose another category and retry."
+            503 -> "Finance database is unavailable. No transaction was confirmed."
+            else -> "The server returned an error (${error.code()})."
+        }
+        is IOException -> "Could not confirm the save. Retry without changing the details; duplicate protection is enabled."
+        else -> error.message?.takeIf { it.isNotBlank() } ?: "Could not submit this transaction."
     }
 
     fun clearTransactionCapture() {

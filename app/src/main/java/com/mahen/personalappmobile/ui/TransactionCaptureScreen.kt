@@ -4,28 +4,34 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +56,7 @@ fun TransactionCaptureScreen(
     state: TransactionCaptureUiState,
     categories: List<CategoryRow>,
     onAnalyze: () -> Unit,
+    onSubmit: () -> Unit,
     onAmountChange: (String) -> Unit,
     onDateChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
@@ -57,301 +64,326 @@ fun TransactionCaptureScreen(
     onCategoryChange: (String?) -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val isSubmitted = state.submittedTransactionId != null
+    val unsupportedCurrency = state.analysis?.draft?.currency
+        ?.takeIf { it.isNotBlank() && !it.equals("IDR", ignoreCase = true) }
+    val compatibleCategories = when (state.transactionType) {
+        "income" -> categories.filter { it.categoryType == "income" }
+        "expense" -> categories.filter { it.categoryType == "expense" }
+        "investment" -> categories.filter { it.categoryType == "investment" }
+        else -> emptyList()
+    }
+    val selectedCategory = compatibleCategories.firstOrNull { it.id == state.categoryId }
+
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize().imePadding(),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Capture transaction", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                "Share a payment screenshot here. Text is extracted on this device; the image is not uploaded or saved.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (state.isProcessingImage) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    CircularProgressIndicator()
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Reading image", fontWeight = FontWeight.SemiBold)
-                        Text("ML Kit is extracting text and line positions on-device.")
-                    }
-                }
-            }
-        }
-
-        state.error?.let { CaptureMessage(it, isError = true) }
-
-        state.ocrText?.let { ocrText ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("OCR complete", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "${state.ocrLines.size} text lines · ${ocrText.length} characters",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                "On-device",
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    var showOcr by remember(state.sessionId) { mutableStateOf(false) }
-                    TextButton(onClick = { showOcr = !showOcr }) {
-                        Text(if (showOcr) "Hide extracted text" else "Preview extracted text and layout")
-                    }
-                    if (showOcr) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                ocrText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (state.ocrLines.isNotEmpty()) {
-                                HorizontalDivider()
-                                Text("Recognized lines", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                state.ocrLines.take(80).forEach { line ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(line.text, style = MaterialTheme.typography.bodySmall)
-                                        val position = listOfNotNull(
-                                            line.left?.let { "x $it" },
-                                            line.top?.let { "y $it" },
-                                            line.confidence?.let { "${(it * 100).toInt()}% confidence" }
-                                        ).joinToString(" · ")
-                                        if (position.isNotBlank()) {
-                                            Text(
-                                                position,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                                if (state.ocrLines.size > 80) {
-                                    Text("Showing the first 80 lines.", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
-
-                    if (ocrText.length > 12_000) {
-                        CaptureMessage(
-                            "This image contains more than 12,000 characters. Share a cropped screenshot or a clearer single transaction.",
-                            isError = true
-                        )
-                    }
-
-                    Button(
-                        onClick = onAnalyze,
-                        enabled = !state.isAnalyzing && ocrText.length in 3..12_000,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (state.isAnalyzing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.height(18.dp).width(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text("Analyzing…")
-                        } else {
-                            Text("Analyze with AI")
-                        }
-                    }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            if (state.analysis == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
-                        "Only the extracted text is sent to your configured backend AI provider. No transaction is saved.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "Capture transaction",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
                     )
-                }
-            }
-        }
-
-        state.analysis?.let { analysis ->
-            val draft = analysis.draft
-            val transaction = draft?.transaction
-            val confidence = draft?.confidence
-            val evidence = draft?.evidence
-            val compatibleCategories = when (state.transactionType) {
-                "income" -> categories.filter { it.categoryType == "income" }
-                "expense" -> categories.filter { it.categoryType == "expense" }
-                "investment" -> categories.filter { it.categoryType == "investment" }
-                else -> emptyList()
-            }
-            val selectedCategory = compatibleCategories.firstOrNull { it.id == state.categoryId }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Review extracted transaction", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            listOfNotNull(analysis.provider, analysis.model).joinToString(" · ").ifBlank { "AI analysis" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Text("Transaction type", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        transactionTypeOptions.forEach { (value, label) ->
-                            FilterChip(
-                                selected = state.transactionType == value,
-                                onClick = { onTypeChange(value) },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                    ConfidenceHint(
-                        "Type",
-                        confidence?.transactionType,
-                        missing = transaction?.transactionType.isNullOrBlank()
-                    )
-
-                    OutlinedTextField(
-                        value = state.amount,
-                        onValueChange = onAmountChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Amount (IDR)") },
-                        placeholder = { Text("e.g. 45000") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        supportingText = {
-                            ConfidenceHint("Amount", confidence?.amount, evidence?.amount, state.amount.isBlank())
-                        }
-                    )
-
-                    OutlinedTextField(
-                        value = state.transactionDate,
-                        onValueChange = onDateChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Transaction date") },
-                        placeholder = { Text("YYYY-MM-DD") },
-                        singleLine = true,
-                        supportingText = {
-                            ConfidenceHint(
-                                "Date",
-                                confidence?.transactionDate,
-                                evidence?.transactionDate,
-                                state.transactionDate.isBlank()
-                            )
-                        }
-                    )
-
-                    OutlinedTextField(
-                        value = state.description,
-                        onValueChange = onDescriptionChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Description / merchant") },
-                        singleLine = true,
-                        supportingText = {
-                            ConfidenceHint(
-                                "Description",
-                                confidence?.description,
-                                evidence?.description,
-                                state.description.isBlank()
-                            )
-                        }
-                    )
-
-                    if (state.transactionType == "transfer") {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = MaterialTheme.shapes.medium
-                        ) {
-                            Text(
-                                "Transfers do not use a category.",
-                                modifier = Modifier.padding(14.dp),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    } else {
-                        CaptureCategoryPicker(
-                            categories = compatibleCategories,
-                            selected = selectedCategory,
-                            onSelect = onCategoryChange
-                        )
-                        ConfidenceHint(
-                            "Category",
-                            confidence?.category,
-                            missing = selectedCategory == null
-                        )
-                    }
-
-                    if (!draft?.currency.isNullOrBlank()) {
-                        Text(
-                            "Currency detected: ${draft.currency}. The current transaction API stores IDR only.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    if (!draft?.warnings.isNullOrEmpty()) {
-                        HorizontalDivider()
-                        Text("Please review", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        draft.warnings.forEach { warning ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("•", color = MaterialTheme.colorScheme.error)
-                                Text(warning, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-            }
-            Text(
-                "This is an editable draft only. Saving a transaction is not part of this step.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (state.ocrText == null && !state.isProcessingImage && state.error == null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("No image received", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Open a payment screenshot in Gallery or another app, tap Share, then choose Personal App.",
+                        "Share a payment screenshot to fill in the transaction details.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        "Review transaction",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Check the details before adding it to Finance.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (state.isProcessingImage || state.isAnalyzing) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.width(24.dp).height(24.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                if (state.isProcessingImage) "Reading receipt" else "Preparing transaction",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                if (state.isProcessingImage) "Extracting text on this deviceâ€¦" else "Analyzing the extracted textâ€¦",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            state.error?.let { CaptureMessage(it, isError = true) }
+
+            if (state.analysis == null && state.ocrText != null && !state.isProcessingImage) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.large
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ReceiptLong,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("Receipt ready", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Image processed on this device.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onAnalyze,
+                    enabled = !state.isAnalyzing && state.ocrText.length in 3..12_000,
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text("Analyze transaction")
+                }
+            }
+
+            if (state.ocrText == null && state.analysis == null &&
+                !state.isProcessingImage && state.error == null
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ReceiptLong,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "No receipt received",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Open a payment screenshot, tap Share, then choose Personal App.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (state.analysis != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            "Transaction details",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Type",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                transactionTypeOptions.forEach { (value, label) ->
+                                    FilterChip(
+                                        selected = state.transactionType == value,
+                                        onClick = { onTypeChange(value) },
+                                        enabled = !isSubmitted,
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = state.amount,
+                            onValueChange = onAmountChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isSubmitted,
+                            label = { Text("Amount (IDR)") },
+                            placeholder = { Text("0") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+
+                        OutlinedTextField(
+                            value = state.transactionDate,
+                            onValueChange = onDateChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isSubmitted,
+                            label = { Text("Date") },
+                            placeholder = { Text("YYYY-MM-DD") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                        )
+
+                        OutlinedTextField(
+                            value = state.description,
+                            onValueChange = onDescriptionChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isSubmitted,
+                            label = { Text("Description") },
+                            placeholder = { Text("Merchant or transaction name") },
+                            singleLine = true
+                        )
+
+                        if (state.transactionType != "transfer") {
+                            CaptureCategoryPicker(
+                                categories = compatibleCategories,
+                                selected = selectedCategory,
+                                enabled = !isSubmitted,
+                                onSelect = onCategoryChange
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (unsupportedCurrency != null) {
+                CaptureMessage(
+                    "This receipt is in $unsupportedCurrency. Only IDR transactions can be submitted right now.",
+                    isError = true
+                )
+            }
+
+            if (isSubmitted) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Transaction submitted",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                "Your transaction has been added to Finance.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.analysis != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 6.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Button(
+                        onClick = onSubmit,
+                        enabled = !state.isSubmitting && !isSubmitted && unsupportedCurrency == null,
+                        modifier = Modifier.fillMaxWidth().height(54.dp)
+                    ) {
+                        if (state.isSubmitting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.width(19.dp).height(19.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text("Submittingâ€¦")
+                        } else if (isSubmitted) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Transaction submitted")
+                        } else {
+                            Text("Submit transaction")
+                        }
+                    }
+                    if (!isSubmitted) {
+                        Text(
+                            "This will save the transaction to your Finance records.",
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -362,6 +394,7 @@ fun TransactionCaptureScreen(
 private fun CaptureCategoryPicker(
     categories: List<CategoryRow>,
     selected: CategoryRow?,
+    enabled: Boolean,
     onSelect: (String?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -371,12 +404,23 @@ private fun CaptureCategoryPicker(
                 if (category.parent.isNullOrBlank()) category.name else "${category.parent} / ${category.name}"
             }.orEmpty(),
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().clickable { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
             label = { Text("Category") },
             placeholder = { Text("Choose category") },
             readOnly = true,
-            singleLine = true
+            singleLine = true,
+            trailingIcon = {
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose category")
+            }
         )
+        if (enabled) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { expanded = true }
+            )
+        }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -388,7 +432,11 @@ private fun CaptureCategoryPicker(
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(category.name)
                             category.parent?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     },
@@ -398,50 +446,13 @@ private fun CaptureCategoryPicker(
                     }
                 )
             }
-        }
-    }
-    if (categories.isEmpty()) {
-        Text(
-            "No active category matches this transaction type.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.error
-        )
-    }
-}
-
-@Composable
-private fun ConfidenceHint(
-    field: String,
-    confidence: String?,
-    evidence: String? = null,
-    missing: Boolean = false
-) {
-    val isLow = confidence.equals("low", ignoreCase = true) || missing
-    val isMedium = confidence.equals("medium", ignoreCase = true)
-    val color = when {
-        isLow -> MaterialTheme.colorScheme.error
-        isMedium -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.secondary
-    }
-    val status = when {
-        missing -> "Missing — enter or choose a value"
-        isLow -> "Low confidence — verify this value"
-        isMedium -> "Medium confidence — please verify"
-        confidence.equals("high", ignoreCase = true) -> "High confidence"
-        else -> "Review this value"
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            "$field · $status",
-            style = MaterialTheme.typography.labelSmall,
-            color = color
-        )
-        evidence?.takeIf { it.isNotBlank() }?.let {
-            Text(
-                "Evidence: “$it”",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (categories.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No active categories") },
+                    enabled = false,
+                    onClick = {}
+                )
+            }
         }
     }
 }
@@ -450,8 +461,8 @@ private fun ConfidenceHint(
 private fun CaptureMessage(text: String, isError: Boolean) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
+        color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large
     ) {
         Text(
             text,
