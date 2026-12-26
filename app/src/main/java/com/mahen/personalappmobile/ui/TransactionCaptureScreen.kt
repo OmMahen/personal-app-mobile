@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +23,8 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -485,6 +489,25 @@ private fun CaptureCategoryPicker(
     onSelect: (String?) -> Unit
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredCategories = remember(categories, searchQuery) {
+        categories
+            .filter { category ->
+                category.name.contains(searchQuery.trim(), ignoreCase = true) ||
+                    category.parent.orEmpty().contains(searchQuery.trim(), ignoreCase = true)
+            }
+            .sortedWith(
+                compareBy<CategoryRow>(
+                    { it.parent.orEmpty().lowercase() },
+                    { it.name.lowercase() }
+                )
+            )
+    }
+
+    fun closePicker() {
+        showPicker = false
+        searchQuery = ""
+    }
 
     OutlinedTextField(
         value = selected?.let { category ->
@@ -515,87 +538,117 @@ private fun CaptureCategoryPicker(
 
     if (showPicker) {
         AlertDialog(
-            onDismissRequest = { showPicker = false },
+            onDismissRequest = { closePicker() },
             title = { Text("Choose category") },
             text = {
-                if (categories.isEmpty()) {
-                    Text("No active categories for this transaction type.")
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 440.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        categories
-                            .sortedWith(
-                                compareBy<CategoryRow>(
-                                    { it.parent.orEmpty().lowercase() },
-                                    { it.name.lowercase() }
-                                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Search categories") },
+                        placeholder = { Text("Name or parent category") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Clear search"
+                                    )
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                    )
+
+                    when {
+                        categories.isEmpty() -> {
+                            Text("No active categories for this transaction type.")
+                        }
+                        filteredCategories.isEmpty() -> {
+                            Text(
+                                "No matching categories.",
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            .forEach { category ->
-                                val isSelected = selected?.id == category.id
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onSelect(category.id)
-                                            showPicker = false
-                                        },
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                    }
-                                ) {
-                                    Row(
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 340.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(filteredCategories, key = { it.id }) { category ->
+                                    val isSelected = selected?.id == category.id
+                                    Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            category.parent
-                                                ?.takeIf { it.isNotBlank() }
-                                                ?.let { parent ->
-                                                    Text(
-                                                        parent,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            Text(
-                                                category.name,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = if (isSelected) {
-                                                    FontWeight.SemiBold
-                                                } else {
-                                                    FontWeight.Normal
-                                                }
-                                            )
+                                            .clickable {
+                                                onSelect(category.id)
+                                                closePicker()
+                                            },
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerLow
                                         }
-                                        if (isSelected) {
-                                            Icon(
-                                                Icons.Filled.Check,
-                                                contentDescription = "Selected",
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                category.parent
+                                                    ?.takeIf { it.isNotBlank() }
+                                                    ?.let { parent ->
+                                                        Text(
+                                                            parent,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                Text(
+                                                    category.name,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    fontWeight = if (isSelected) {
+                                                        FontWeight.SemiBold
+                                                    } else {
+                                                        FontWeight.Normal
+                                                    }
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Icon(
+                                                    Icons.Filled.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
+                        }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPicker = false }) {
+                TextButton(onClick = { closePicker() }) {
                     Text("Close")
                 }
             }
