@@ -465,7 +465,7 @@ private fun AccountCard(account: AccountRow) {
                 Text(account.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("${account.accountType} • ${account.currency} • ${if (account.isActive) "Active" else "Inactive"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Updated ${formatDate(account.snapshotDate)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                account.annualInterestRate?.toBigDecimalOrNull()?.let { rate ->
+                account.interest?.toBigDecimalOrNull()?.let { rate ->
                     Text("Annual interest: ${rate.stripTrailingZeros().toPlainString()}% p.a.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
