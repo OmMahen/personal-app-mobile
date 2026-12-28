@@ -42,7 +42,8 @@ The app does not connect directly to Neon and contains no database credentials, 
 
 ## Build variants
 
-- Debug builds default to `http://10.0.2.2:3000/` (Android Emulator to the Windows host). Override with `-PapiBaseUrl=...` when needed.
+- Debug builds use the separate package ID `com.mahen.personalappmobile.debug` and can be installed alongside the signed release app. Local builds default to `http://10.0.2.2:3000/` for the Android Emulator; override with `-PapiBaseUrl=...` when needed.
+- The CI debug APK targets `http://127.0.0.1:3000/` for USB-connected phones. Start the backend from the `dev` branch on port 3000, connect the phone, then run `adb reverse tcp:3000 tcp:3000` before launching Personal App Debug. This routes the phone's loopback API requests to the computer's local backend.
 - Release builds default to `https://a-personal-app.vercel.app/`. Override with `-PreleaseApiBaseUrl=...` when needed.
 - Cleartext HTTP is disabled in the main/production manifest. The debug manifest enables it for local development only.
 
@@ -61,7 +62,8 @@ Release APKs are signed with a private JKS keystore that must stay outside Git.
 - Start the Next.js backend from C:\Code\personal-app with npm run dev.
 - Debug builds target http://10.0.2.2:3000/ by default. This Android Emulator address reaches port 3000 on the Windows host.
 - The app-lock cookie is kept in memory. Unlock the app in the emulator with the same app password used by the local backend.
-- To test image capture, open a screenshot in the emulator Gallery or another image app, choose Share, then select Analyze transaction image (Personal App).
+- For a USB-connected phone, run `adb reverse tcp:3000 tcp:3000` after connecting it. Use the CI debug APK or build with `-PapiBaseUrl=http://127.0.0.1:3000/`.
+- To test image capture, open a screenshot in the Gallery or another image app, choose Share, then select Analyze transaction image (Personal App Debug).
 - OCR runs on-device. The original image is read from the shared content URI and is not copied into Personal App storage or uploaded.
 - Review the extracted OCR text, then tap Analyze with AI. Only OCR text is sent to the backend at the moment you tap the button. The backend AI key stays on the server.
 - Review only the transaction type, amount, date, description, and compatible category. Tap Submit transaction to save it. The client validates required fields and reuses an idempotency key when retrying an unchanged submission.
