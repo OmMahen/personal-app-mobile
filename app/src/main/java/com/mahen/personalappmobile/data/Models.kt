@@ -43,7 +43,8 @@ data class AccountRow(
     val currency: String = "IDR",
     @SerializedName("is_active") val isActive: Boolean = true,
     val balance: String? = null,
-    @SerializedName("snapshot_date") val snapshotDate: String? = null
+    @SerializedName("snapshot_date") val snapshotDate: String? = null,
+    @SerializedName("annual_interest_rate") val annualInterestRate: String? = null
 )
 
 data class AccountSnapshotRow(
@@ -64,7 +65,9 @@ data class TransactionRow(
     @SerializedName("transaction_type") val transactionType: String,
     val description: String? = null,
     val category: String? = null,
-    val amount: String
+    val amount: String,
+    @SerializedName("account_id") val accountId: String? = null,
+    @SerializedName("account_name") val accountName: String? = null
 )
 
 data class CategoryRow(
@@ -81,7 +84,8 @@ data class PayslipRow(
     val type: String,
     val net: String,
     @SerializedName("total_allowance") val totalAllowance: String,
-    @SerializedName("total_deduction") val totalDeduction: String
+    @SerializedName("total_deduction") val totalDeduction: String,
+    @SerializedName("transaction_id") val transactionId: String? = null
 )
 
 data class PayslipDetailResponse(
@@ -94,7 +98,8 @@ data class PayslipDetail(
     @SerializedName("payroll_code") val payrollCode: String? = null,
     val period: String,
     val type: String,
-    val net: String
+    val net: String,
+    @SerializedName("transaction_id") val transactionId: String? = null
 )
 
 data class PayslipItem(
@@ -109,7 +114,8 @@ data class TransactionCreateRequest(
     @SerializedName("transaction_type") val transactionType: String,
     val amount: String,
     @SerializedName("transaction_date") val transactionDate: String,
-    val description: String?
+    val description: String?,
+    @SerializedName("account_id") val accountId: String? = null
 )
 
 data class TransactionCreateResponse(

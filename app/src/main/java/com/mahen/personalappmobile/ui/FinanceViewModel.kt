@@ -48,6 +48,7 @@ data class TransactionCaptureUiState(
     val description: String = "",
     val transactionType: String = "expense",
     val categoryId: String? = null,
+    val accountId: String? = null,
     val isSubmitting: Boolean = false,
     val submittedTransactionId: String? = null,
     val submissionKey: String? = null
@@ -247,6 +248,23 @@ class FinanceViewModel(
         }
     }
 
+    fun updateCaptureAccount(value: String?) {
+        val current = _state.value
+        if (current.transactionCapture.submittedTransactionId != null) return
+        if (value != null && current.accounts.none { it.id == value && it.isActive }) return
+        _state.update { state ->
+            val capture = state.transactionCapture
+            if (capture.accountId == value) state
+            else state.copy(
+                transactionCapture = capture.copy(
+                    accountId = value,
+                    submissionKey = null,
+                    error = null
+                )
+            )
+        }
+    }
+
     fun updateCaptureType(value: String) {
         if (value !in TRANSACTION_TYPES) return
         _state.update { current ->
@@ -262,6 +280,7 @@ class FinanceViewModel(
                     transactionCapture = capture.copy(
                         transactionType = value,
                         categoryId = if (keepCategory) capture.categoryId else null,
+                        accountId = if (value == "transfer") null else capture.accountId,
                         submissionKey = null,
                         error = null
                     )
@@ -312,6 +331,18 @@ class FinanceViewModel(
             return
         }
 
+        val accountId = if (capture.transactionType == "transfer") {
+            null
+        } else {
+            capture.accountId?.takeIf { selectedId ->
+                _state.value.accounts.any { it.id == selectedId && it.isActive }
+            }
+        }
+        if (capture.transactionType != "transfer" && accountId == null) {
+            setCaptureError("Choose an active account.")
+            return
+        }
+
         val currency = capture.analysis.draft?.currency
         if (!currency.isNullOrBlank() && !currency.equals("IDR", ignoreCase = true)) {
             setCaptureError("Only IDR transactions can be submitted right now.")
@@ -324,7 +355,8 @@ class FinanceViewModel(
             transactionType = capture.transactionType,
             amount = amount.stripTrailingZeros().toPlainString(),
             transactionDate = transactionDate,
-            description = capture.description.trim().ifBlank { null }
+            description = capture.description.trim().ifBlank { null },
+            accountId = accountId
         )
 
         _state.update { current ->
@@ -389,7 +421,7 @@ class FinanceViewModel(
             401 -> "Your app session expired. Unlock the app and try again."
             403 -> "The server rejected this request. Check the backend configuration."
             409 -> "This submission conflicts with an earlier attempt. Edit a field and retry."
-            422 -> "The selected category is no longer valid. Choose another category and retry."
+            422 -> "The selected category or account is no longer valid. Choose another and retry."
             503 -> "Finance database is unavailable. No transaction was confirmed."
             else -> "The server returned an error (${error.code()})."
         }

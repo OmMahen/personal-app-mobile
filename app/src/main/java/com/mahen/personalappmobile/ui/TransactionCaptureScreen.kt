@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.mahen.personalappmobile.data.AccountRow
 import com.mahen.personalappmobile.data.CategoryRow
 import java.time.Instant
 import java.time.LocalDate
@@ -69,6 +70,7 @@ private val transactionTypeOptions = listOf(
 @Composable
 fun TransactionCaptureScreen(
     state: TransactionCaptureUiState,
+    accounts: List<AccountRow>,
     categories: List<CategoryRow>,
     onAnalyze: () -> Unit,
     onSubmit: () -> Unit,
@@ -76,6 +78,7 @@ fun TransactionCaptureScreen(
     onDateChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onTypeChange: (String) -> Unit,
+    onAccountChange: (String?) -> Unit,
     onCategoryChange: (String?) -> Unit
 ) {
     val scrollState = rememberScrollState()
@@ -89,6 +92,7 @@ fun TransactionCaptureScreen(
         else -> emptyList()
     }
     val selectedCategory = compatibleCategories.firstOrNull { it.id == state.categoryId }
+    val selectedAccount = accounts.firstOrNull { it.id == state.accountId }
 
     Column(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -306,11 +310,22 @@ fun TransactionCaptureScreen(
                         )
 
                         if (state.transactionType != "transfer") {
+                            CaptureAccountPicker(
+                                accounts = accounts,
+                                selected = selectedAccount,
+                                enabled = !isSubmitted,
+                                onSelect = onAccountChange
+                            )
                             CaptureCategoryPicker(
                                 categories = compatibleCategories,
                                 selected = selectedCategory,
                                 enabled = !isSubmitted,
                                 onSelect = onCategoryChange
+                            )
+                        } else {
+                            CaptureMessage(
+                                "Transfers are not assigned to one account yet because both source and destination accounts need to be recorded.",
+                                isError = false
                             )
                         }
                     }
@@ -650,6 +665,110 @@ private fun CaptureCategoryPicker(
             },
             confirmButton = {
                 TextButton(onClick = { closePicker() }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CaptureAccountPicker(
+    accounts: List<AccountRow>,
+    selected: AccountRow?,
+    enabled: Boolean,
+    onSelect: (String?) -> Unit
+) {
+    var isOpen by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(
+            "Account",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled) { isOpen = true },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        selected?.name ?: "Choose an account",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        selected?.let { "${it.accountType} • ${it.currency}" }
+                            ?: "Select where this money was received or spent.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose account")
+            }
+        }
+    }
+
+    if (isOpen) {
+        AlertDialog(
+            onDismissRequest = { isOpen = false },
+            title = { Text("Select account") },
+            text = {
+                if (accounts.isEmpty()) {
+                    Text("No active accounts are available. Add an account first.")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(accounts, key = { it.id }) { account ->
+                            val isSelected = selected?.id == account.id
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSelect(account.id)
+                                        isOpen = false
+                                    },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerLow
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(account.name, style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            "${account.accountType} • ${account.currency}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { isOpen = false }) {
                     Text("Close")
                 }
             }

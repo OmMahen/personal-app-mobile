@@ -35,7 +35,8 @@ The release build uses the production Personal App backend:
 - Base URL: https://a-personal-app.vercel.app/
 - App lock: POST /api/lock/unlock and POST /api/lock
 - Finance: read-only browsing endpoints under /api/finance/*; transaction capture can explicitly create a transaction through POST /api/finance/transactions
-- Transaction capture: POST /api/finance/transaction-capture/analyze accepts OCR text and returns an editable draft. The user reviews the transaction type, amount, date, description, and category, then explicitly submits it through POST /api/finance/transactions with a UUID Idempotency-Key. The backend validates the active category and prevents duplicate submissions.
+- Transaction capture: POST /api/finance/transaction-capture/analyze accepts OCR text and returns an editable draft. The user reviews the transaction type, amount, date, description, category, and active account, then explicitly submits it through POST /api/finance/transactions with a UUID Idempotency-Key. The backend validates the active category and account, and prevents duplicate submissions. Transfers remain unassigned until a two-sided transfer model is implemented.
+- Account screens display the current `annual_interest_rate` when the account has a known rate. A missing rate remains blank; the client does not estimate or calculate one.
 
 The app does not connect directly to Neon and contains no database credentials, AI-provider keys, or service tokens. AI analysis is performed by the backend using its server-side provider configuration. The session cookie is held in memory by OkHttp. The user must unlock the app after a process restart. The backend remains responsible for the 30-minute sliding idle timeout and 12-hour absolute session limit.
 

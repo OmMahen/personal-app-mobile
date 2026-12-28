@@ -15,7 +15,8 @@ class TransactionCreateModelsTest {
             transactionType = "expense",
             amount = "45000",
             transactionDate = "2026-12-26",
-            description = "Indomaret"
+            description = "Indomaret",
+            accountId = "123e4567-e89b-12d3-a456-426614174001"
         )
 
         val json = Gson().toJson(request)
@@ -28,6 +29,10 @@ class TransactionCreateModelsTest {
         assertEquals(
             "123e4567-e89b-12d3-a456-426614174000",
             payload.get("category_id").asString
+        )
+        assertEquals(
+            "123e4567-e89b-12d3-a456-426614174001",
+            payload.get("account_id").asString
         )
     }
 
@@ -46,6 +51,7 @@ class TransactionCreateModelsTest {
         )
 
         assertFalse(payload.has("category_id"))
+        assertFalse(payload.has("account_id"))
 
         val type = object : TypeToken<ApiEnvelope<TransactionCreateResponse>>() {}.type
         val response = Gson().fromJson<ApiEnvelope<TransactionCreateResponse>>(

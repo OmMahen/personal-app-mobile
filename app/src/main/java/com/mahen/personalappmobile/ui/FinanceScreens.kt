@@ -465,6 +465,9 @@ private fun AccountCard(account: AccountRow) {
                 Text(account.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("${account.accountType} • ${account.currency} • ${if (account.isActive) "Active" else "Inactive"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Updated ${formatDate(account.snapshotDate)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                account.annualInterestRate?.toBigDecimalOrNull()?.let { rate ->
+                    Text("Annual interest: ${rate.stripTrailingZeros().toPlainString()}% p.a.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Spacer(Modifier.width(8.dp))
             Text(money(account.balance, account.currency), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -485,7 +488,7 @@ private fun TransactionCard(row: TransactionRow) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(row.description?.takeIf { it.isNotBlank() } ?: "Transaction", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${row.category ?: "Uncategorized"} • ${formatDate(row.transactionDate)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${row.category ?: "Uncategorized"} • ${row.accountName ?: "Unassigned"} • ${formatDate(row.transactionDate)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(8.dp))
             Text((if (income) "+" else "−") + money(row.amount), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (income) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)

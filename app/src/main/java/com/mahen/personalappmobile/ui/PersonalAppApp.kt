@@ -100,6 +100,7 @@ fun PersonalAppApp(
             onCaptureDateChange = financeViewModel::updateCaptureDate,
             onCaptureDescriptionChange = financeViewModel::updateCaptureDescription,
             onCaptureTypeChange = financeViewModel::updateCaptureType,
+            onCaptureAccountChange = financeViewModel::updateCaptureAccount,
             onCaptureCategoryChange = financeViewModel::updateCaptureCategory,
             onClearCapture = financeViewModel::clearTransactionCapture
         )
@@ -120,6 +121,7 @@ private fun FinanceShell(
     onCaptureDateChange: (String) -> Unit,
     onCaptureDescriptionChange: (String) -> Unit,
     onCaptureTypeChange: (String) -> Unit,
+    onCaptureAccountChange: (String?) -> Unit,
     onCaptureCategoryChange: (String?) -> Unit,
     onClearCapture: () -> Unit
 ) {
@@ -253,6 +255,7 @@ private fun FinanceShell(
                 DestinationContainer {
                     TransactionCaptureScreen(
                         state = state.transactionCapture,
+                        accounts = state.accounts.filter { it.isActive },
                         categories = captureCategories,
                         onAnalyze = onAnalyzeCapture,
                         onSubmit = onSubmitCapture,
@@ -260,6 +263,7 @@ private fun FinanceShell(
                         onDateChange = onCaptureDateChange,
                         onDescriptionChange = onCaptureDescriptionChange,
                         onTypeChange = onCaptureTypeChange,
+                        onAccountChange = onCaptureAccountChange,
                         onCategoryChange = onCaptureCategoryChange
                     )
                 }
