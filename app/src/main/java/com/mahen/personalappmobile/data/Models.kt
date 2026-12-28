@@ -44,7 +44,7 @@ data class AccountRow(
     @SerializedName("is_active") val isActive: Boolean = true,
     val balance: String? = null,
     @SerializedName("snapshot_date") val snapshotDate: String? = null,
-    @SerializedName("annual_interest_rate") val annualInterestRate: String? = null
+    @SerializedName("interest") val interest: String? = null
 )
 
 data class AccountSnapshotRow(
