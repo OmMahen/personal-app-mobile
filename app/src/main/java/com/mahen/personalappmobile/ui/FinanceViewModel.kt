@@ -251,7 +251,7 @@ class FinanceViewModel(
     fun updateCaptureAccount(value: String?) {
         val current = _state.value
         if (current.transactionCapture.submittedTransactionId != null) return
-        if (value != null && current.accounts.none { it.id == value && it.isActive }) return
+        if (value != null && current.accounts.none { it.id == value && it.isActive && it.currency.equals("IDR", ignoreCase = true) }) return
         _state.update { state ->
             val capture = state.transactionCapture
             if (capture.accountId == value) state
@@ -335,11 +335,11 @@ class FinanceViewModel(
             null
         } else {
             capture.accountId?.takeIf { selectedId ->
-                _state.value.accounts.any { it.id == selectedId && it.isActive }
+                _state.value.accounts.any { it.id == selectedId && it.isActive && it.currency.equals("IDR", ignoreCase = true) }
             }
         }
         if (capture.transactionType != "transfer" && accountId == null) {
-            setCaptureError("Choose an active account.")
+            setCaptureError("Choose an active IDR account.")
             return
         }
 

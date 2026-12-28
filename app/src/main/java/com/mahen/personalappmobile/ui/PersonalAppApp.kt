@@ -255,7 +255,7 @@ private fun FinanceShell(
                 DestinationContainer {
                     TransactionCaptureScreen(
                         state = state.transactionCapture,
-                        accounts = state.accounts.filter { it.isActive },
+                        accounts = state.accounts.filter { it.isActive && it.currency.equals("IDR", ignoreCase = true) },
                         categories = captureCategories,
                         onAnalyze = onAnalyzeCapture,
                         onSubmit = onSubmitCapture,
